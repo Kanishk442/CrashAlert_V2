@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrashAlert – Hospital Command</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#070b16;--card:#111a30;--line:#22304f;--tx:#e6ecff;--mut:#8b9ac4;--red:#ef4444;--grn:#22c55e;--blu:#38bdf8;--amb:#f59e0b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#16254d,#070b16);color:var(--tx);font-family:Inter,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+header h1{font-size:18px;margin:0;flex:1}header h1 span{color:var(--red)}
+select,button{font:inherit;border-radius:10px;border:1px solid var(--line);background:#16213f;color:var(--tx);padding:9px 12px}
+button.go{background:linear-gradient(135deg,#2563eb,#38bdf8);border:0;font-weight:600;cursor:pointer}
+main{flex:1;display:grid;grid-template-columns:400px 1fr;min-height:0}
+aside{overflow:auto;padding:14px;border-right:1px solid var(--line)}#map{height:100%;min-height:300px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.st b{display:block;font-size:24px}.st small{color:var(--mut)}
+.inc{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:14px;padding:14px;margin-bottom:12px;animation:in .4s}
+.inc.dispatched{border-left-color:var(--grn)}.inc.cleared{border-left-color:var(--mut);opacity:.6}.inc.open{animation:pulse 1.4s infinite}
+@keyframes in{from{transform:translateY(-12px);opacity:0}}@keyframes pulse{50%{box-shadow:0 0 0 4px #ef444444}}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.chip{font-size:12px;padding:3px 9px;border-radius:99px;background:#ef444433;color:#fca5a5}
+.dispatched .chip{background:#22c55e33;color:#86efac}.cleared .chip{background:#64748b33;color:#cbd5e1}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0;font-size:13px}.kv span{color:var(--mut);display:block;font-size:11px}
+.dis{width:100%;padding:12px;font-weight:700;background:linear-gradient(135deg,#dc2626,#f97316);border:0;cursor:pointer;font-size:15px}
+.dis:disabled{background:#1e293b;color:var(--mut);cursor:default}small.a{color:var(--mut);display:block;margin-top:4px}
+.empty{text-align:center;color:var(--mut);margin-top:60px}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#16213f;border:1px solid var(--line);padding:12px 18px;border-radius:12px;display:none;z-index:999}
+.pin{width:18px;height:18px;border-radius:50%;background:var(--red);box-shadow:0 0 0 6px #ef444455;animation:pulse 1.2s infinite}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:auto 40vh}}
+</style></head><body>
+<header><h1>🏥 Hospital <span>Emergency</span> Command</h1><select id="sel"></select><button class="go" onclick="duty()">Go on duty</button></header>
+<main><aside><div class="stats"><div class="st"><b id="amb">–</b><small>Ambulances</small></div><div class="st"><b id="beds">–</b><small>Beds free</small></div><div class="st"><b id="cnt">0</b><small>Incidents</small></div></div>
+<div id="hn" style="color:var(--mut);margin-bottom:10px;font-size:13px">Select your hospital and go on duty to receive live accident alerts.</div><div id="list"><div class="empty">🛡 No incidents yet</div></div></aside><div id="map"></div></main>
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="/socket.io/socket.io.js"></script><script>
+const $=i=>document.getElementById(i);let H=[],me,sock,map,ctx,inc={},mk={};
+const toast=t=>{$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3500)};
+(async()=>{H=await (await fetch('/api/hospitals')).json();$('sel').innerHTML=H.map(h=>`<option value="${h.id}">${h.name}</option>`).join('');
+ const q=new URLSearchParams(location.search).get('h');if(q)$('sel').value=q;
+ map=L.map('map').setView([22.7196,75.8577],12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+ H.forEach(h=>L.circleMarker([h.lat,h.lon],{radius:6,color:'#38bdf8',fillOpacity:.8}).addTo(map).bindTooltip('🏥 '+h.name))})();
+function beep(){if(!ctx)return;let n=0;const t=setInterval(()=>{const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.type='square';o.frequency.value=n%2?700:1000;g.gain.value=.25;o.start();o.stop(ctx.currentTime+.25);if(++n>5)clearInterval(t)},300)}
+function duty(){ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();me=H.find(h=>h.id===$('sel').value);if(!me)return;
+ if(sock)sock.disconnect();inc={};sock=io();sock.on('connect',()=>sock.emit('hospital:join',{hid:me.id}));
+ sock.on('state',s=>{me=s.hospital;stats();s.incidents.forEach(i=>inc[i.id]=i);render()});
+ sock.on('incident',i=>{inc[i.id]=i;render();beep();toast('🚨 New accident · '+(i.hdist==null?'?':(i.hdist/1000).toFixed(1))+' km away');pin(i);map.flyTo([i.lat,i.lon],14)});
+ sock.on('incident_update',u=>{Object.assign(inc[u.id]||{},u);render()});sock.on('stats',s=>{me.ambulances=s.ambulances;stats()});
+ sock.on('dispatch_result',r=>toast((r.ok?'✅ ':'⚠ ')+r.msg));
+ $('hn').innerHTML=`<b>${me.name}</b><br>${me.spec} · ${me.phone}`;map.flyTo([me.lat,me.lon],13)}
+const stats=()=>{$('amb').textContent=me.ambulances;$('beds').textContent=me.beds};
+function pin(i){if(!i.lat&&!i.lon||mk[i.id])return;mk[i.id]=L.marker([i.lat,i.lon],{icon:L.divIcon({className:'',html:'<div class="pin"></div>',iconSize:[18,18]})}).addTo(map).bindTooltip(i.id)}
+function render(){const a=Object.values(inc).sort((x,y)=>y.ts-x.ts);$('cnt').textContent=a.length;
+ $('list').innerHTML=a.length?a.map(i=>`<div class="inc ${i.status}"><div class="row"><b>${i.id}</b><span class="chip">${i.status==='open'?'AWAITING RESPONSE':i.status==='dispatched'?'🚑 '+i.by:'Cleared – victim safe'}</span></div>
+ <div class="kv"><div><span>Impact</span>${(i.g/9.8).toFixed(1)} g</div><div><span>Distance</span>${i.hdist==null?'?':(i.hdist/1000).toFixed(1)+' km'}</div><div><span>Est. arrival</span>${i.eta??'?'} min</div><div><span>Reported</span>${new Date(i.ts).toLocaleTimeString()}</div></div>
+ <small class="a">📍 ${i.lat?i.lat.toFixed(5)+', '+i.lon.toFixed(5):'location unavailable'}${i.acc?' (±'+(i.acc|0)+' m)':''} · ${i.name}</small><small class="a" id="ad-${i.id}"></small><div style="height:8px"></div>
+ <div class="row"><button class="dis" ${i.status!=='open'?'disabled':''} onclick="sock.emit('hospital:dispatch',{iid:'${i.id}',hid:me.id})">${i.status==='open'?'🚑 DISPATCH AMBULANCE':i.status==='dispatched'?'Handled by '+i.by:'Closed'}</button>
+ ${i.lat?`<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lon}" target="_blank"><button>🧭</button></a>`:''}</div></div>`).join(''):'<div class="empty">🛡 No incidents yet</div>';
+ a.forEach(i=>{if(i.lat&&!i.addr){i.addr=1;fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${i.lat}&lon=${i.lon}`).then(r=>r.json()).then(j=>{i.addr=j.display_name||' ';const e=$('ad-'+i.id);if(e)e.textContent='🏠 '+i.addr}).catch(()=>{})}else if(i.addr&&i.addr!==1){const e=$('ad-'+i.id);if(e)e.textContent='🏠 '+i.addr}})}
+</script></body></html>

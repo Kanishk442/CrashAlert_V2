@@ -1,0 +1,36 @@
+{
+ "id": "/hospital",
+ "name": "CrashAlert Hospital Portal",
+ "short_name": "CA Hospital",
+ "description": "Automatic crash detection with instant alerts to nearby drivers and hospitals.",
+ "start_url": "/hospital?source=pwa",
+ "scope": "/hospital",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#14181d",
+ "theme_color": "#14181d",
+ "categories": [
+  "medical",
+  "navigation"
+ ],
+ "icons": [
+  {
+   "src": "/icons/hospital-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/icons/hospital-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/icons/hospital-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

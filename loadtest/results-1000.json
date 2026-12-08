@@ -1,0 +1,54 @@
+{
+ "clients": 1000,
+ "connectedOk": 1000,
+ "connectSeconds": 3.7,
+ "loadGeneratorRssMB": 120,
+ "trials": [
+  {
+   "trial": 1,
+   "receivers": 91,
+   "inRange5km": 91,
+   "alertP50ms": 15.7,
+   "alertP95ms": 16.8,
+   "alertMaxMs": 16.9,
+   "consoleIncidentMs": 17.1
+  },
+  {
+   "trial": 2,
+   "receivers": 90,
+   "inRange5km": 90,
+   "alertP50ms": 7.4,
+   "alertP95ms": 10.6,
+   "alertMaxMs": 10.8,
+   "consoleIncidentMs": 10.9
+  },
+  {
+   "trial": 3,
+   "receivers": 91,
+   "inRange5km": 91,
+   "alertP50ms": 10.7,
+   "alertP95ms": 11.3,
+   "alertMaxMs": 11.4,
+   "consoleIncidentMs": 11.4
+  },
+  {
+   "trial": 4,
+   "receivers": 94,
+   "inRange5km": 94,
+   "alertP50ms": 9.4,
+   "alertP95ms": 10.3,
+   "alertMaxMs": 10.4,
+   "consoleIncidentMs": 10.5
+  },
+  {
+   "trial": 5,
+   "receivers": 94,
+   "inRange5km": 94,
+   "alertP50ms": 8.7,
+   "alertP95ms": 9.4,
+   "alertMaxMs": 9.4,
+   "consoleIncidentMs": 9.5
+  }
+ ],
+ "note": "single machine, localhost; client and server share CPU"
+}
